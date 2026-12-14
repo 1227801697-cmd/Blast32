@@ -65,5 +65,27 @@ input{display:block;width:100%;border-radius:10px;background:#141325;border:1px 
 @media(max-width:850px){nav{gap:4px}.net{padding:8px;font-size:12px}.guideButton svg{display:none}.roomTag,.last,.publicTag{font-size:11px;padding:4px}.roomTag{top:8%}.crowd .opps{left:2%;right:2%;top:12%;gap:0}.crowd .face{width:28px;height:28px}.crowd .nick{font-size:11px}.crowd .center{top:44%}.crowd .count{font-size:12px}.spread{width:22vw}.crowd .spread{width:100%;max-height:48px}.crowd .turn{top:62%}.crowd .stats{top:2%}.opps .nick{max-width:19vw}.lobby{padding:10px}.panel{padding:16px}.seat{padding:8px;gap:5px;font-size:13px}.invite{padding:10px}#code{font-size:20px;letter-spacing:1px}.seat .face{flex:none}.seat button{padding:0}.panel h2{font-size:19px}.last,.publicTag{bottom:33%}}
 @media(max-width:520px){header>svg{display:none}header strong{font-size:16px}header{padding:0 2%}.guideButton,.net{font-size:12px;padding:7px 5px}nav button svg{width:16px}nav{gap:1px}.profile .nick{max-width:15vw}.crowd .nick{max-width:100%}.turn{max-width:96vw;font-size:12px}.tile{font-size:12px;padding:4px}.spread{max-height:65px}.roomTag{top:7%}.player.p1,.player.p3{max-width:26%}.invite button{font-size:12px}.crowd .stats{display:flex;gap:10px}.seat .face{width:26px;height:26px}}
 .card.c5,.tile.c5,.pick button.c5{background:linear-gradient(135deg,#ff647b 0 25%,#ffcf49 25% 50%,#55dfa6 50% 75%,#53bfff 75%)}.pick button.c5{color:#161528;font-weight:bold;border:0}
+
+#chatButton{position:relative;padding:7px 10px;border:1px solid #7560ab;border-radius:9px;color:#efe7ff;background:#2c244b;flex-shrink:0}
+#chatBadge{position:absolute;top:-7px;right:-5px;padding:2px 5px;background:var(--lime);color:#18210a;border-radius:12px;font-weight:bold}
+#chatPanel{position:fixed;right:16px;bottom:15px;z-index:16;width:min(350px,calc(100vw - 20px));padding:14px;border:1px solid #7560ab;border-radius:16px;background:#1a192f;box-shadow:0 12px 45px #060410bb}
+#chatPanel h2{margin:0;font-size:17px}
+#chatClose{margin-left:auto;font-size:20px;line-height:1;padding:6px 9px}
+#chatThread{margin:9px 0;padding:0 5px 0 0;list-style:none;overflow-y:auto;height:min(27vh,220px);font-size:14px;color:#bfb9d8;overscroll-behavior:contain}
+#chatThread li{padding:7px 9px;margin:6px 0;border-radius:8px;background:#262442}
+#chatThread strong{font:700 13px Arial;color:#ccb7ff;letter-spacing:0;-webkit-text-stroke:0}
+#chatThread .mine strong{color:var(--lime)}
+#chatThread p{margin:3px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;color:white}
+#chatForm{display:flex;align-items:center;gap:6px}
+#chatForm input{margin:0;padding:9px}
+#chatForm button{flex-shrink:0;padding:9px}
+#chatStatus{color:#ffabb5;font-size:13px;margin:0}
+#chatStatus:not(:empty){margin-top:7px}
+@media(max-width:420px){#chatButton{font-size:12px;padding:6px}header strong{font-size:15px}#chatPanel{bottom:8px;right:10px}}
 </style>
-<header><svg width="37" height="42" viewBox="0 0 36 38"><path fill="#ccff49" d="M22 1h9v4h-6v6h-5v3h6v5h5v12h-5v5H7v-5H2V19h5v-5h8V8h7z"/><path fill="#101020" d="M9 21h5v6H9zm11 0h5v6h-5z"/><path fill="#ffbf35" d="M31 7h5v5h-5z"/></svg><strong>BLAST <em>32</em></strong><nav></nav></header><div id="notice" hidden></div><main id="board"></main><dialog id="modal"></dialog><dialog id="guide" aria-label="技能图鉴"></dialog><script src="game.js"></script></html>
+<header><svg width="37" height="42" viewBox="0 0 36 38"><path fill="#ccff49" d="M22 1h9v4h-6v6h-5v3h6v5h5v12h-5v5H7v-5H2V19h5v-5h8V8h7z"/><path fill="#101020" d="M9 21h5v6H9zm11 0h5v6h-5z"/><path fill="#ffbf35" d="M31 7h5v5h-5z"/></svg><strong>BLAST <em>32</em></strong><nav></nav></header><div id="notice" hidden></div><main id="board"></main><dialog id="modal"></dialog><dialog id="guide" aria-label="技能图鉴"></dialog><aside id="chatPanel" aria-labelledby="chatTitle" hidden>
+ <div class="row"><h2 id="chatTitle">房间聊天</h2><button type="button" id="chatClose" aria-label="关闭聊天">×</button></div>
+ <ol id="chatThread" aria-label="聊天消息"></ol>
+ <form id="chatForm"><input id="chatInput" aria-label="聊天内容" placeholder="输入消息，最多 200 字" maxlength="200" autocomplete="off"><button type="submit" class="primary">发送</button></form>
+ <p id="chatStatus" role="status"></p>
+</aside><script src="game.js"></script></html>

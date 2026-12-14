@@ -9,7 +9,7 @@ function guide(){
  g.showModal()
  g.scrollTop=0
 }
-function nav(){$('nav').innerHTML='<button class="net" onclick="hub()">'+(online?'我的房间':'联机大厅')+'</button><button class="guideButton" onclick="guide()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" width="19" height="19"><rect x="8" y="3" width="13" height="18" rx="2"/><path d="M5 5H3v14h2M15 7l1.5 3.5L19 12l-2.5 1.5L15 17l-1.5-3.5L11 12l2.5-1.5z"/></svg>技能图鉴</button>'+['音效','规则',...(online?[]:['重新开始'])].map((x,i)=>'<button aria-label="'+x+'" onclick="menu('+i+')">'+icon(!i&&!sound?7:i)+'<span>'+(!i&&!sound?'静音':x)+'</span></button>').join('')}
+function nav(){$('nav').innerHTML=(online?'<button id="chatButton" type="button" onclick="toggleChat()" aria-controls="chatPanel" aria-expanded="'+!chatPanel.hidden+'">聊天<sup id="chatBadge" hidden></sup></button>':'')+'<button class="net" onclick="hub()">'+(online?'我的房间':'联机大厅')+'</button><button class="guideButton" onclick="guide()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" width="19" height="19"><rect x="8" y="3" width="13" height="18" rx="2"/><path d="M5 5H3v14h2M15 7l1.5 3.5L19 12l-2.5 1.5L15 17l-1.5-3.5L11 12l2.5-1.5z"/></svg>技能图鉴</button>'+['音效','规则',...(online?[]:['重新开始'])].map((x,i)=>'<button aria-label="'+x+'" onclick="menu('+i+')">'+icon(!i&&!sound?7:i)+'<span>'+(!i&&!sound?'静音':x)+'</span></button>').join('')}
 function ask(title,options,body='',close=false,blocked=()=>false){return new Promise(resolve=>{modal.classList.toggle('choose',title.includes('指定下家颜色'));modal.innerHTML='<h2>'+title+'</h2>'+body+'<div class="pick">'+options.map((x,i)=>'<button '+(blocked(x)?'disabled ':'')+'class="'+(x.c!=null?'c'+x.c:'')+'" '+hint(x)+' data-i="'+i+'">'+(x.v!=null?name(x):x)+'</button>').join('')+'</div>';modal.oncancel=e=>{e.preventDefault();if(close){hideTip();modal.close();resolve(-1)}};modal.onclick=e=>{let b=e.target.closest('button');if(b){hideTip();modal.close();resolve(+b.dataset.i)}};hideTip();modal.showModal()})}
 async function menu(i){if(!i){sound=!sound;beep();nav();return}if(i===2)return setup();await ask('玩法与技能',['回到牌桌'],'<p>率先清空手牌或成为最后一名幸存者获胜。手牌达到 32 张立即爆牌。点击亮起的牌出牌，点闪电牌堆摸一张并结束回合。手牌多时可点击理牌旁的列表选牌。</p><p>跟随当前颜色或相同数字、符号。↻ 反转方向，⊘ 跳过下家。+2 和 +4 可相互叠加，轮到你承担罚牌时，技能牌中只有净化可以打出。你可以用净化清空本次累计罚牌并指定颜色，也可以继续叠加 +2 或 +4，或摸足罚牌。4 张 +4 都是万能牌，可跟任意颜色。每次打出 +4（包括叠加时）都由出牌人指定颜色，累计罚牌仍然生效。</p><p>紫色技能可随任意颜色打出，计作一次出牌。每张技能牌生效后，出牌人指定下家颜色。若被净化，则由打出净化的人选色。结算后检查胜负。罚牌不会因翻倍追溯增加。牌堆耗尽时回收旧弃牌。</p>'+skills.map((x,j)=>'<p><b>'+x+'</b>　'+desc[j]+'</p>').join(''),true)}
 function name(x){return (x.v==='+4'?'万能':x.c===4?'':colors[x.c]) +x.v}
@@ -86,7 +86,7 @@ function takeTurn(){if(!T&&!busy&&!end)act({draw:true})}
 function act(m){if(sending)return;beep(520);if(online)return request('move',m);if(move(local,0,m))render(view(local,0))}
 function again(){if(!online)start();else if(state.host===state.me)request('lobby');else hub()}
 function start(n=local?.players.length||4,demo=false){
- clearTimeout(timer);online=false;code='';seen=0;mode=0;cancelBox()
+ clearTimeout(timer);online=false;resetChat();code='';seen=0;mode=0;cancelBox()
  local={host:0,players:['你','小焰','阿紫','泡泡','小橘','星尘','小七','阿蓝'].slice(0,n).map((name,i)=>({name,bot:i!==0}))}
  deal(local,demo);nav();render(view(local,0))
 }
@@ -186,6 +186,7 @@ async function request(op,data={}){
   if(!online){
    cancelBox();online=true;code=v.code;seen=0;nav()
    sessionStorage.setItem('seat'+code,token);history.replaceState(null,'','/#'+code)
+   syncChat()
   }
   roomRev=v.rev
   if(!poll)sending=false
@@ -193,7 +194,115 @@ async function request(op,data={}){
  }catch{if($('#problem')&&modal.open)$('#problem').textContent='连接失败，请重试';else toast('网络连接中断，请稍后重试')}
  finally{if(poll)refreshing=false;else sending=false}
 }
+const chatPanel=$('#chatPanel'), chatInput=$('#chatInput'), chatThread=$('#chatThread')
+const chatForm=$('#chatForm'), chatStatus=$('#chatStatus')
+let chatMessages=[], chatSeen=null, chatFetching=false, chatSending=false, chatGeneration=0
+
+function resetChat(){
+ chatGeneration++
+ chatMessages=[]
+ chatSeen=null
+ chatFetching=false
+ chatSending=false
+ chatPanel.hidden=true
+ chatInput.value=''
+ chatForm.querySelector('button').disabled=false
+ chatStatus.textContent=''
+ chatThread.replaceChildren()
+}
+function badgeChat(){
+ const badge=$('#chatBadge')
+ if(!badge)return
+ const unread=chatMessages.filter(m=>!m.mine&&m.id>chatSeen).length
+ badge.hidden=!unread
+ badge.textContent=unread
+}
+function drawChat(){
+ const follow=chatThread.scrollHeight-chatThread.scrollTop-chatThread.clientHeight<35
+ const messages=chatMessages.map(m=>{
+  const item=document.createElement('li')
+  if(m.mine)item.className='mine'
+  const name=document.createElement('strong')
+  name.textContent=m.mine?m.name+'（你）':m.name
+  const body=document.createElement('p')
+  body.textContent=m.body
+  item.append(name,body)
+  return item
+ })
+ if(!messages.length){
+  const empty=document.createElement('li')
+  empty.textContent='还没有消息'
+  messages.push(empty)
+ }
+ chatThread.replaceChildren(...messages)
+ if(follow)chatThread.scrollTop=chatThread.scrollHeight
+}
+function toggleChat(){
+ if(!online)return
+ chatPanel.hidden=!chatPanel.hidden
+ $('#chatButton').setAttribute('aria-expanded',String(!chatPanel.hidden))
+ if(chatPanel.hidden){$('#chatButton').focus();return}
+ chatSeen=chatMessages.at(-1)?.id??0
+ badgeChat()
+ drawChat()
+ chatThread.scrollTop=chatThread.scrollHeight
+ chatInput.focus()
+}
+async function syncChat(message){
+ const send=message!==undefined
+ if(!online||chatSending||(!send&&chatFetching))return false
+ const generation=chatGeneration
+ if(send)chatSending=true
+ else chatFetching=true
+ try{
+  const response=await fetch('/chat',{
+   method:'POST', headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({code,token,message}), signal:AbortSignal.timeout(7000)
+  })
+  if(!response.ok)throw Error()
+  const data=await response.json()
+  if(generation!==chatGeneration)return false
+  if(!send&&chatSending)return false
+  if(data.error){
+   if(send)chatStatus.textContent=data.error
+   return false
+  }
+  const last=data.messages.at(-1)?.id??0
+  if(last<(chatMessages.at(-1)?.id??0))return true
+  const changed=last!==(chatMessages.at(-1)?.id??0)
+  chatMessages=data.messages
+  if(chatSeen===null||!chatPanel.hidden)chatSeen=last
+  if(changed&&!chatPanel.hidden)drawChat()
+  badgeChat()
+  return true
+ }catch{
+  if(send&&generation===chatGeneration)chatStatus.textContent='消息未确认发送，请稍后重试'
+  return false
+ }finally{
+  if(generation===chatGeneration){
+   if(send)chatSending=false
+   else chatFetching=false
+  }
+ }
+}
+chatForm.addEventListener('submit',async event=>{
+ event.preventDefault()
+ const draft=chatInput.value
+ if(!draft.trim()||chatSending)return
+ const button=chatForm.querySelector('button'), generation=chatGeneration
+ button.disabled=true
+ chatStatus.textContent=''
+ const sent=await syncChat(draft.trim())
+ if(generation!==chatGeneration)return
+ button.disabled=false
+ if(sent&&chatInput.value===draft)chatInput.value=''
+})
+$('#chatClose').addEventListener('click',toggleChat)
+chatPanel.addEventListener('keydown',event=>{
+ if(event.key==='Escape'){event.preventDefault();toggleChat()}
+})
 setInterval(()=>{if(online)request('poll')},1250)
+setInterval(()=>{if(online)syncChat()},1600)
 start(4,true)
 window.onresize=()=>draw()
 if(location.hash.length>1){
